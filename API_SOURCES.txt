@@ -1,0 +1,117 @@
+# ==============================================================================
+# ALGOEDIT — COMPLETE API & EXTERNAL SOURCE REGISTRY (NO REAL KEYS EXPOSED)
+# Format: <api source name> = xxx
+# ==============================================================================
+
+# --- 1. GENERATIVE AI & MODEL PROVIDERS ---x`x`
+fal ai = fal_sk_4b0f7ccab21f4639922377d8526efad4:c7b46d337b535441765c37902a3529da
+google gemini = Google Gemini can be accessed through Fal AI
+openrouter = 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
+openai (routed via fal ai adapter) = Open AI can be get through Fal AI
+stability ai (routed via fal ai adapter) = Stability AI can be get through Fal AI
+runway (routed via fal ai adapter) = Runway AI can be get through Fal AI
+pika labs (routed via fal ai adapter) = Pika Labs AI can be get through Fal AI
+replicate (routed via fal ai adapter) Token = r8_9C4r6l2wZlN6jK2I1RYjmbI4DelRfTC3rHpdX
+replicate API - r8_KUQe57BqiMXptM5QjrxyKUHIqTEqHuG156Tmd
+
+
+
+
+# --- 2. DATABASE, AUTHENTICATION, STORAGE & CACHING ---
+
+
+Cloud Flare
+
+cloud flare token value - cfut_6YQot3QYt8qGwmqFV4ZmMk0RETixcJ5c0uh5ZYMqf728d270
+Access Key ID - 2583ba6a6476cc8d5d9c0717357bc805
+Secret Access Key - 5374c6ec16486c6bd55a020015bb690949b8d5d37d664eb8f704e855fb8cbfec
+Link - https://96bd550eff0b25c2024d6180ce656cd1.r2.cloudflarestorage.com
+CLOUDFLARE_R2_BUCKET_NAME=algoedit2026
+Account ID - 96bd550eff0b25c2024d6180ce656cd1
+
+
+
+Firebase
+
+// For Firebase JS SDK v7.20.0 and later, measurementId is optional
+const firebaseConfig = {
+  apiKey: "AIzaSyClUu2ZSL9ay-28IYSApiS8EMGcRJ_Gij4",
+  authDomain: "algoedit2026.firebaseapp.com",
+  projectId: "algoedit2026",
+  storageBucket: "algoedit2026.firebasestorage.app",
+  messagingSenderId: "194927475854",
+  appId: "1:194927475854:web:26d7d028d4a4df16695ddf",
+  measurementId: "G-WF8BQGP387"
+};
+
+
+
+Upstash Redis
+
+Rest:
+UPSTASH_REDIS_REST_URL="https://tender-camel-144545.upstash.io"
+UPSTASH_REDIS_REST_TOKEN="gQAAAAAAAjShAAIgcDE3Y2FiYTQ2MmMxNWQ0NWE2YTk3NjU5NWY3OWI4N2U0Mg"
+
+TCP:
+REDIS_URL="rediss://default:gQAAAAAAAjShAAIgcDE3Y2FiYTQ2MmMxNWQ0NWE2YTk3NjU5NWY3OWI4N2U0Mg@tender-camel-144545.upstash.io:6379"
+
+HTTPS:
+https://tender-camel-144545.upstash.io
+
+TOKEN:
+gQAAAAAAAjShAAIgcDE3Y2FiYTQ2MmMxNWQ0NWE2YTk3NjU5NWY3OWI4N2U0Mg
+
+Read only Token:
+ggAAAAAAAjShAAIgcDEKlYT6b5ulfVb79qDSIZ1OUAlBZQmAGiWt8dJyxMWAJw
+
+TLS/SSL:
+Enabled
+
+
+Use Redis from your AI agent
+
+Paste this prompt into Claude Code, Cursor or any coding agent.
+
+Connect this project to my Upstash Redis database "algoedit2026" (id b244c2af-f320-4d38-8e48-38d491adecc5).
+1. Use the Upstash MCP server or CLI to read its REST URL and token
+2. Add UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN to .env
+3. Install @upstash/redis and add a client in lib/redis.ts
+4. Tell me which files you changed.
+
+If the Upstash MCP server is not connected yet, read https://upstash.com/get-started.md and set it up first.
+
+For the code, follow the `upstash-redis-js` skill (and `upstash-ratelimit-js` for rate limiting). Docs: https://upstash.com/docs/redis/overall/getstarted (every page is listed in https://upstash.com/docs/llms.txt).
+
+
+Javascript code:
+
+import { Redis } from '@upstash/redis'
+const redis = new Redis({
+  url: 'https://tender-camel-144545.upstash.io',
+  token: 'gQAAAAAAAjShAAIgcDE3Y2FiYTQ2MmMxNWQ0NWE2YTk3NjU5NWY3OWI4N2U0Mg',
+})
+
+await redis.set("foo", "bar");
+await redis.get("foo");
+
+
+
+# --- 3. PAYMENTS, BILLING & VAULT ENCRYPTION ---
+
+Razor pay live api key - rzp_live_U8nNcQzs13bUfS
+razor pay live key secret - 4sFxQZcQqm8PllfpxcxL0mVU
+
+
+key_id,key_secret
+rzp_live_U8nNcQzs13bUfS,4sFxQZcQqm8PllfpxcxL0mVU
+
+
+# --- 4. EMAIL & NOTIFICATIONS ---
+
+Resend api - re_bSMSrz37_PWzDQMmKBuq6p5eSU6KfypKA
+
+
+
+# --- 5. SECURITY, AUTH SIGNING ---
+
+For this one use cloud flare and firebase

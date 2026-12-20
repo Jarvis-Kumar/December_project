@@ -1,0 +1,594 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Security Helpers
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function hasVerifiedEmail() {
+      return isSignedIn()
+        && request.auth.token.email is string
+        && request.auth.token.email_verified == true;
+    }
+
+    function authEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_.\\-@]+$');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function isValidUserCreate(data, userId) {
+      return data.keys().hasAll(['uid', 'email'])
+        && data.keys().hasOnly([
+          'uid', 'name', 'email', 'canonicalEmail', 'canonicalEmailKey',
+          'photoURL', 'tokens', 'creatorTier', 'joinedAt', 'stats', 'bonusesReceived',
+          'bio', 'username', 'preferences', 'socialLinks', 'plan', 'subscriptionPlan'
+        ])
+        && data.uid is string && data.uid == userId && data.uid.size() <= 128
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 320
+        && (!('name' in data) || (data.name is string && data.name.size() <= 120))
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 2048))
+        && (!('bio' in data) || (data.bio is string && data.bio.size() <= 1000))
+        && (!('username' in data) || (data.username is string && data.username.size() <= 64))
+        && (!('tokens' in data) || (data.tokens is int && data.tokens == 0))
+        && (!('bonusesReceived' in data) || (
+          data.bonusesReceived is map
+          && (!('signup' in data.bonusesReceived) || data.bonusesReceived.signup == false)
+        ))
+        && (!('creatorTier' in data) || data.creatorTier == 'Explorer')
+        && (!('plan' in data) || data.plan == 'Free')
+        && (!('subscriptionPlan' in data) || data.subscriptionPlan == 'Free')
+        && (!('joinedAt' in data) || data.joinedAt == request.time);
+    }
+
+    function isValidUserUpdate(data, userId) {
+      return data.uid is string && data.uid == userId
+        && data.email is string && data.email == existing().email
+        && (!('name' in data) || (data.name is string && data.name.size() <= 120))
+        && (!('username' in data) || (data.username is string && data.username.size() <= 64))
+        && (!('bio' in data) || (data.bio is string && data.bio.size() <= 1000))
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 2048))
+        && (!('socialLinks' in data) || data.socialLinks is map)
+        && (!('preferences' in data) || data.preferences is map)
+        && (!('updatedAt' in data) || data.updatedAt == request.time);
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['title', 'desc', 'read'])
+        && data.keys().hasOnly(['id', 'title', 'desc', 'time', 'icon', 'read', 'createdAt'])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.desc is string && data.desc.size() >= 1 && data.desc.size() <= 1000
+        && data.read is bool
+        && (!('icon' in data) || data.icon in ['zap', 'sparkles', 'user', 'bell']);
+    }
+
+    function isValidFavorite(data, userId) {
+      return data.keys().hasAll(['itemId', 'type', 'userId'])
+        && data.keys().hasOnly(['itemId', 'type', 'userId', 'createdAt'])
+        && data.userId is string && data.userId == userId
+        && data.itemId is string && data.itemId.size() >= 1 && data.itemId.size() <= 128
+        && data.type in ['tool', 'project', 'template', 'model'];
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll(['name', 'ownerId'])
+        && data.keys().hasOnly(['id', 'name', 'ownerId', 'status', 'thumbnail', 'createdAt', 'updatedAt', 'assets', 'members', 'currentState'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 200
+        && data.ownerId is string && data.ownerId == request.auth.uid
+        && (!('status' in data) || data.status in ['active', 'draft', 'archived'])
+        && (!('thumbnail' in data) || (data.thumbnail is string && data.thumbnail.size() <= 2048))
+        && (!('assets' in data) || (data.assets is list && data.assets.size() <= 100))
+        && (!('members' in data) || (data.members is list && data.members.size() <= 50));
+    }
+
+    function isValidTemplate(data) {
+      return data.keys().hasAll(['name', 'ownerId', 'toolId'])
+        && data.keys().hasOnly(['id', 'name', 'ownerId', 'toolId', 'config', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 200
+        && data.ownerId is string && data.ownerId == request.auth.uid
+        && data.toolId is string && data.toolId.size() >= 1 && data.toolId.size() <= 128
+        && (!('config' in data) || data.config is map);
+    }
+
+    function isValidDraft(data) {
+      return data.keys().hasAll(['id', 'userId', 'toolId', 'title', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'userId', 'toolId', 'title', 'state', 'updatedAt'])
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 128
+        && data.userId is string && data.userId == request.auth.uid
+        && data.toolId is string && data.toolId.size() >= 1 && data.toolId.size() <= 128
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.updatedAt is number;
+    }
+
+    function isTeamMember(teamId) {
+      return hasVerifiedEmail()
+        && exists(/databases/$(database)/documents/teams/$(teamId))
+        && (
+          get(/databases/$(database)/documents/teams/$(teamId)).data.ownerId == authEmail()
+          || authEmail() in get(/databases/$(database)/documents/teams/$(teamId)).data.memberEmails
+        );
+    }
+
+    function isValidTeam(data) {
+      return data.keys().hasAll(['teamId', 'teamName', 'ownerId', 'ownerSubscription', 'members', 'memberEmails'])
+        && data.keys().hasOnly([
+          'teamId', 'teamName', 'ownerId', 'ownerSubscription',
+          'includedMemberCapacity', 'purchasedAdditionalCapacity', 'totalCapacity',
+          'currentMemberCount', 'availableMemberSlots', 'members', 'memberEmails', 'chatMessages'
+        ])
+        && data.teamId is string && data.teamId.size() <= 128
+        && data.teamName is string && data.teamName.size() >= 1 && data.teamName.size() <= 120
+        && data.ownerId is string && data.ownerId.size() <= 320
+        && data.ownerSubscription in ['Free', 'Pro', 'Creator+', 'Business']
+        && data.members is list && data.members.size() <= 500
+        && data.memberEmails is list && data.memberEmails.size() <= 500;
+    }
+
+    function isValidCreator(data, creatorEmail) {
+      return data.keys().hasAll(['userId', 'name', 'subscriptionPlan', 'country', 'countryCode'])
+        && data.keys().hasOnly([
+          'userId', 'name', 'subscriptionPlan', 'personalAiLimits',
+          'personalStorage', 'personalDownloads', 'personalExports',
+          'teamRole', 'currentTeamId', 'country', 'countryCode'
+        ])
+        && data.userId is string && data.userId.lower() == creatorEmail.lower() && data.userId.size() <= 320
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.subscriptionPlan in ['Free', 'Pro', 'Creator+', 'Business']
+        && data.country is string && data.country.size() <= 100
+        && data.countryCode is string && data.countryCode.size() <= 10;
+    }
+
+    function isValidTeamInvitation(data) {
+      return data.keys().hasAll(['id', 'teamId', 'teamName', 'senderId', 'senderName', 'recipientEmail', 'role', 'status', 'createdAt'])
+        && data.keys().hasOnly(['id', 'teamId', 'teamName', 'senderId', 'senderName', 'recipientEmail', 'role', 'status', 'createdAt'])
+        && data.id is string && data.id.size() <= 128
+        && data.teamId is string && data.teamId.size() <= 128
+        && data.teamName is string && data.teamName.size() <= 120
+        && data.senderId is string && data.senderId.size() <= 320
+        && data.senderName is string && data.senderName.size() <= 120
+        && data.recipientEmail is string && data.recipientEmail.size() <= 320
+        && data.role in ['Head', 'Team Member']
+        && data.status in ['pending', 'accepted', 'declined']
+        && data.createdAt is string && data.createdAt.size() <= 64;
+    }
+
+    function isValidContactMessage(data) {
+      return data.keys().hasAll(['name', 'email', 'message'])
+        && data.keys().hasOnly(['name', 'email', 'subject', 'message', 'createdAt', 'status'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 320
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 5000
+        && (!('subject' in data) || (data.subject is string && data.subject.size() <= 200));
+    }
+
+    // Connectivity Sentinel (authenticated read-only ping for test/connection)
+    match /test/{testId} {
+      allow get: if isSignedIn() && isValidId(testId) && testId == 'connection';
+      allow list, write: if false;
+    }
+
+    // Server-managed Admins registry
+    match /admins/{adminId} {
+      allow get: if isOwner(adminId) && isValidId(adminId);
+      allow list, write: if false;
+    }
+
+    // Users Collection (PII isolated to owner; credits & subscription fields immutable to clients)
+    match /users/{userId} {
+      allow get: if (isOwner(userId) || isAdmin()) && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) && isValidId(userId) && isValidUserCreate(incoming(), userId);
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserUpdate(incoming(), userId)
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'username', 'bio', 'photoURL', 'socialLinks', 'preferences', 'updatedAt'
+        ]);
+      allow delete: if false;
+
+      match /notifications/{notifId} {
+        allow get: if isOwner(userId) && isValidId(notifId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(notifId) && isValidNotification(incoming());
+        allow update: if isOwner(userId)
+          && isValidId(notifId)
+          && isValidNotification(incoming())
+          && incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+        allow delete: if isOwner(userId) && isValidId(notifId);
+      }
+
+      match /favorites/{favId} {
+        allow get: if isOwner(userId) && isValidId(favId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(favId) && isValidFavorite(incoming(), userId);
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(favId);
+      }
+
+      // Server-managed R2 metadata & billing subcollections (reads for owner, writes strictly via server Admin SDK / Redis)
+      match /storageFiles/{fileId} {
+        allow get: if isOwner(userId) && isValidId(fileId);
+        allow list: if isOwner(userId);
+        allow write: if false;
+      }
+
+      match /storageAddons/{addonId} {
+        allow get: if isOwner(userId) && isValidId(addonId);
+        allow list: if isOwner(userId);
+        allow write: if false;
+      }
+
+      match /storageHistory/{histId} {
+        allow get: if isOwner(userId) && isValidId(histId);
+        allow list: if isOwner(userId);
+        allow write: if false;
+      }
+
+      match /payment_vault/{methodId} {
+        allow get: if isOwner(userId) && isValidId(methodId);
+        allow list: if isOwner(userId);
+        allow write: if false;
+      }
+
+      match /payment_mandates/{mandateId} {
+        allow get: if isOwner(userId) && isValidId(mandateId);
+        allow list: if isOwner(userId);
+        allow write: if false;
+      }
+
+      match /billing_transactions/{txId} {
+        allow get: if isOwner(userId) && isValidId(txId);
+        allow list: if isOwner(userId);
+        allow write: if false;
+      }
+    }
+
+    // Projects Collection
+    match /projects/{projectId} {
+      allow get: if isSignedIn() && isValidId(projectId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(projectId) && isValidProject(incoming());
+      allow update: if isSignedIn()
+        && isValidId(projectId)
+        && isValidProject(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'status', 'thumbnail', 'assets', 'currentState', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(projectId) && existing().ownerId == request.auth.uid;
+
+      match /versions/{versionId} {
+        allow get: if isSignedIn() && isValidId(versionId)
+          && get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid;
+        allow list: if isSignedIn()
+          && get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid;
+        allow create: if isSignedIn() && isValidId(versionId)
+          && get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid
+          && incoming().keys().hasAll(['versionId', 'createdAt'])
+          && incoming().versionId is string && incoming().versionId.size() <= 128;
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(versionId)
+          && get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid;
+      }
+    }
+
+    // Templates Collection
+    match /templates/{templateId} {
+      allow get: if isSignedIn() && isValidId(templateId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(templateId) && isValidTemplate(incoming());
+      allow update: if isSignedIn()
+        && isValidId(templateId)
+        && isValidTemplate(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'toolId', 'config', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(templateId) && existing().ownerId == request.auth.uid;
+    }
+
+    // Drafts Collection
+    match /drafts/{draftId} {
+      allow get: if isSignedIn() && isValidId(draftId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(draftId) && isValidDraft(incoming());
+      allow update: if isSignedIn()
+        && isValidId(draftId)
+        && isValidDraft(incoming())
+        && existing().userId == request.auth.uid
+        && incoming().userId == existing().userId
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'state', 'toolId', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(draftId) && existing().userId == request.auth.uid;
+    }
+
+    // Server-managed Studio Collections (owner reads allowed; writes via authenticated Express server)
+    match /canvases/{canvasId} {
+      allow get: if isSignedIn() && isValidId(canvasId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow write: if false;
+
+      match /revisions/{revisionId} {
+        allow get: if isSignedIn() && isValidId(revisionId)
+          && get(/databases/$(database)/documents/canvases/$(canvasId)).data.ownerId == request.auth.uid;
+        allow list: if isSignedIn()
+          && get(/databases/$(database)/documents/canvases/$(canvasId)).data.ownerId == request.auth.uid;
+        allow write: if false;
+      }
+    }
+
+    match /workflow_presets/{workflowId} {
+      allow get: if isSignedIn() && isValidId(workflowId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow write: if false;
+
+      match /runs/{runId} {
+        allow get: if isSignedIn() && isValidId(runId)
+          && get(/databases/$(database)/documents/workflow_presets/$(workflowId)).data.ownerId == request.auth.uid;
+        allow list: if isSignedIn()
+          && get(/databases/$(database)/documents/workflow_presets/$(workflowId)).data.ownerId == request.auth.uid;
+        allow write: if false;
+      }
+    }
+
+    match /cinema_productions/{productionId} {
+      allow get: if isSignedIn() && isValidId(productionId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow write: if false;
+    }
+
+    match /cinema_characters/{characterId} {
+      allow get: if isSignedIn() && isValidId(characterId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow write: if false;
+    }
+
+    match /blueprint_projects/{projectId} {
+      allow get: if isSignedIn() && isValidId(projectId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow write: if false;
+    }
+
+    match /assistant_threads/{threadId} {
+      allow get: if isSignedIn() && isValidId(threadId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow write: if false;
+    }
+
+    // Server-managed Billing & Webhook Collections
+    match /paypal_subscriptions/{subscriptionId} {
+      allow get: if isSignedIn() && isValidId(subscriptionId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow write: if false;
+    }
+
+    match /paypal_payments/{paymentId} {
+      allow get: if isSignedIn() && isValidId(paymentId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow write: if false;
+    }
+
+    match /paypal_webhook_events/{eventId} {
+      allow read, write: if false;
+    }
+
+    match /paypal_payment_failures/{failureId} {
+      allow get: if isSignedIn() && isValidId(failureId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow write: if false;
+    }
+
+    match /paypal_refunds/{refundId} {
+      allow get: if isSignedIn() && isValidId(refundId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow write: if false;
+    }
+
+    match /enterprise_inquiries/{inquiryId} {
+      allow get: if isSignedIn() && isValidId(inquiryId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow write: if false;
+    }
+
+    // Email Logs (Server-managed; readable only by admin)
+    match /sent_emails/{emailId} {
+      allow get: if isAdmin() && isValidId(emailId);
+      allow list: if isAdmin();
+      allow write: if false;
+    }
+
+    // Contact Messages (Authenticated create only; primary flow uses POST /api/support/contact)
+    match /contact_messages/{msgId} {
+      allow read, update, delete: if false;
+      allow create: if isSignedIn() && isValidId(msgId) && isValidContactMessage(incoming());
+    }
+
+    // Collaborative Teams & Master-Gated Subcollections
+    match /teams/{teamId} {
+      allow get: if hasVerifiedEmail() && isValidId(teamId)
+        && (existing().ownerId == authEmail() || authEmail() in existing().memberEmails);
+      allow list: if hasVerifiedEmail()
+        && (existing().ownerId == authEmail() || authEmail() in existing().memberEmails);
+      allow create: if hasVerifiedEmail() && isValidId(teamId)
+        && isValidTeam(incoming())
+        && incoming().ownerId == authEmail();
+      allow update: if hasVerifiedEmail() && isValidId(teamId)
+        && isValidTeam(incoming())
+        && existing().ownerId == authEmail()
+        && incoming().ownerId == existing().ownerId
+        && incoming().ownerSubscription == existing().ownerSubscription
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'teamName',
+          'includedMemberCapacity', 'purchasedAdditionalCapacity', 'totalCapacity',
+          'currentMemberCount', 'availableMemberSlots', 'members', 'memberEmails', 'chatMessages'
+        ]);
+      allow delete: if hasVerifiedEmail() && isValidId(teamId) && existing().ownerId == authEmail();
+
+      match /messages/{messageId} {
+        allow get: if isTeamMember(teamId) && isValidId(messageId);
+        allow list: if isTeamMember(teamId);
+        allow create: if isTeamMember(teamId) && isValidId(messageId)
+          && incoming().keys().hasAll(['id', 'senderId', 'senderName', 'text', 'timestamp'])
+          && incoming().keys().hasOnly(['id', 'senderId', 'senderName', 'text', 'timestamp'])
+          && incoming().senderId == authEmail()
+          && incoming().text is string && incoming().text.size() >= 1 && incoming().text.size() <= 4000;
+        allow update, delete: if false;
+      }
+
+      match /activity_history/{activityId} {
+        allow get: if isTeamMember(teamId) && isValidId(activityId);
+        allow list: if isTeamMember(teamId);
+        allow create: if isTeamMember(teamId) && isValidId(activityId)
+          && incoming().keys().hasAll(['id', 'actorId', 'action'])
+          && incoming().actorId is string && incoming().actorId.size() <= 320
+          && incoming().action is string && incoming().action.size() <= 200;
+        allow update, delete: if false;
+      }
+
+      match /shared_assets/{assetId} {
+        allow get: if isTeamMember(teamId) && isValidId(assetId);
+        allow list: if isTeamMember(teamId);
+        allow create: if isTeamMember(teamId) && isValidId(assetId)
+          && incoming().keys().hasAll(['assetId', 'name', 'uploaderId'])
+          && incoming().uploaderId == authEmail()
+          && incoming().name is string && incoming().name.size() <= 255;
+        allow update: if false;
+        allow delete: if isTeamMember(teamId) && isValidId(assetId);
+      }
+    }
+
+    match /invitations/{invitationId} {
+      allow get: if hasVerifiedEmail() && isValidId(invitationId)
+        && (existing().senderId == authEmail() || existing().recipientEmail == authEmail());
+      allow list: if hasVerifiedEmail()
+        && (existing().senderId == authEmail() || existing().recipientEmail == authEmail());
+      allow create: if hasVerifiedEmail() && isValidId(invitationId)
+        && isValidTeamInvitation(incoming())
+        && incoming().senderId == authEmail();
+      allow update: if hasVerifiedEmail() && isValidId(invitationId)
+        && isValidTeamInvitation(incoming())
+        && (existing().senderId == authEmail() || existing().recipientEmail == authEmail())
+        && incoming().senderId == existing().senderId
+        && incoming().recipientEmail == existing().recipientEmail
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if hasVerifiedEmail() && isValidId(invitationId)
+        && (existing().senderId == authEmail() || existing().recipientEmail == authEmail());
+    }
+
+    match /creators/{creatorEmail} {
+      allow get: if hasVerifiedEmail() && isValidId(creatorEmail)
+        && (
+          creatorEmail.lower() == authEmail()
+          || (existing().currentTeamId is string && isTeamMember(existing().currentTeamId))
+          || isAdmin()
+        );
+      allow list: if hasVerifiedEmail()
+        && (
+          existing().userId.lower() == authEmail()
+          || (existing().currentTeamId is string && isTeamMember(existing().currentTeamId))
+          || isAdmin()
+        );
+      allow create: if hasVerifiedEmail() && isValidId(creatorEmail)
+        && creatorEmail.lower() == authEmail()
+        && isValidCreator(incoming(), creatorEmail)
+        && incoming().subscriptionPlan == 'Free';
+      allow update: if hasVerifiedEmail() && isValidId(creatorEmail)
+        && creatorEmail.lower() == authEmail()
+        && isValidCreator(incoming(), creatorEmail)
+        && incoming().userId == existing().userId
+        && incoming().subscriptionPlan == existing().subscriptionPlan
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'personalAiLimits', 'personalStorage', 'personalDownloads',
+          'personalExports', 'teamRole', 'currentTeamId', 'country', 'countryCode'
+        ]);
+      allow delete: if false;
+
+      match /notifications_v2/{notifId} {
+        allow get: if hasVerifiedEmail() && isValidId(notifId) && creatorEmail.lower() == authEmail();
+        allow list: if hasVerifiedEmail() && creatorEmail.lower() == authEmail();
+        allow create: if hasVerifiedEmail() && isValidId(notifId)
+          && creatorEmail.lower() == authEmail()
+          && incoming().keys().hasAll(['title'])
+          && incoming().keys().hasOnly(['id', 'title', 'desc', 'time', 'read', 'createdAt'])
+          && incoming().title is string && incoming().title.size() >= 1 && incoming().title.size() <= 200
+          && (!('id' in incoming()) || (incoming().id is string && incoming().id.size() <= 128))
+          && (!('desc' in incoming()) || (incoming().desc is string && incoming().desc.size() <= 1000))
+          && (!('time' in incoming()) || (incoming().time is string && incoming().time.size() <= 64))
+          && (!('read' in incoming()) || incoming().read is bool)
+          && (!('createdAt' in incoming()) || (incoming().createdAt is string && incoming().createdAt.size() <= 64));
+        allow update: if hasVerifiedEmail() && isValidId(notifId)
+          && creatorEmail.lower() == authEmail()
+          && incoming().diff(existing()).affectedKeys().hasOnly(['read'])
+          && incoming().read is bool;
+        allow delete: if hasVerifiedEmail() && isValidId(notifId) && creatorEmail.lower() == authEmail();
+      }
+    }
+
+    match /recycle_bin/{binId} {
+      allow get: if isSignedIn() && isValidId(binId)
+        && (existing().ownerId == request.auth.uid || (hasVerifiedEmail() && existing().ownerId == authEmail()));
+      allow list: if isSignedIn()
+        && (existing().ownerId == request.auth.uid || (hasVerifiedEmail() && existing().ownerId == authEmail()));
+      allow create: if isSignedIn() && isValidId(binId)
+        && incoming().keys().hasAll(['id', 'ownerId', 'type'])
+        && (incoming().ownerId == request.auth.uid || (hasVerifiedEmail() && incoming().ownerId == authEmail()));
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(binId)
+        && (existing().ownerId == request.auth.uid || (hasVerifiedEmail() && existing().ownerId == authEmail()));
+    }
+
+    match /audit_logs/{logId} {
+      allow get: if isSignedIn() && isValidId(logId)
+        && (existing().actorId == request.auth.uid || (hasVerifiedEmail() && existing().actorId == authEmail()) || isAdmin());
+      allow list: if isSignedIn()
+        && (existing().actorId == request.auth.uid || (hasVerifiedEmail() && existing().actorId == authEmail()) || isAdmin());
+      allow create: if isSignedIn() && isValidId(logId)
+        && incoming().keys().hasAll(['id', 'actorId', 'action'])
+        && (incoming().actorId == request.auth.uid || (hasVerifiedEmail() && incoming().actorId == authEmail()))
+        && incoming().action is string && incoming().action.size() <= 200;
+      allow update, delete: if false;
+    }
+
+    match /resumable_uploads/{uploadId} {
+      allow get: if hasVerifiedEmail() && isValidId(uploadId) && existing().ownerId == authEmail();
+      allow list: if hasVerifiedEmail() && existing().ownerId == authEmail();
+      allow create: if hasVerifiedEmail() && isValidId(uploadId)
+        && incoming().keys().hasAll(['uploadId', 'ownerId', 'teamId'])
+        && incoming().ownerId == authEmail();
+      allow update: if hasVerifiedEmail() && isValidId(uploadId)
+        && existing().ownerId == authEmail()
+        && incoming().ownerId == existing().ownerId
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'uploadedBytes', 'progress', 'updatedAt']);
+      allow delete: if hasVerifiedEmail() && isValidId(uploadId) && existing().ownerId == authEmail();
+    }
+
+    // One-Time OTP Sign-Up Email Registry (strictly server-managed; owners and admins may read own record only)
+    match /signup_email_registry/{emailHash} {
+      allow get: if isSignedIn() && isValidId(emailHash)
+        && (existing().firstUid == request.auth.uid || isAdmin());
+      allow list, write: if false;
+    }
+  }
+}

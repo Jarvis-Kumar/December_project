@@ -1,0 +1,734 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "User account information and usage stats.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 320 },
+        "canonicalEmail": { "type": "string", "maxLength": 320 },
+        "canonicalEmailKey": { "type": "string", "pattern": "^email_[a-f0-9]{48}$" },
+        "photoURL": { "type": "string", "maxLength": 2048 },
+        "tokens": { "type": "number" },
+        "creatorTier": { "type": "string", "enum": ["Explorer", "Creator", "Pro", "Studio Scale", "Visionary"] },
+        "paypalSubscriptionId": { "type": "string", "maxLength": 128 },
+        "subscriptionStatus": { "type": "string", "maxLength": 32 },
+        "subscriptionPlan": { "type": "string", "maxLength": 64 },
+        "creditBalance": { "type": "number" },
+        "joinedAt": { "type": "string", "format": "date-time" },
+        "plan": { "type": "string", "enum": ["Free", "Pro", "Creator", "Creator+", "Business"] },
+        "storageUsed": { "type": "number" },
+        "storageLimit": { "type": "number" },
+        "baseStorage": { "type": "number" },
+        "purchasedAddonStorage": { "type": "number" },
+        "totalFiles": { "type": "number" },
+        "lastStorageUpdate": { "type": "string", "format": "date-time" },
+        "bio": { "type": "string", "maxLength": 1000 },
+        "username": { "type": "string", "maxLength": 64 },
+        "socialLinks": { "type": "object" },
+        "preferences": { "type": "object" },
+        "stats": { "type": "object" }
+      },
+      "required": ["uid", "email"]
+    },
+    "ConnectivityCheck": {
+      "title": "Connectivity Check",
+      "description": "Read-only startup connection check sentinel.",
+      "type": "object",
+      "properties": {
+        "ok": { "type": "boolean" }
+      }
+    },
+    "AdminRecord": {
+      "title": "Admin Record",
+      "description": "Server-managed administrator grant document.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "role": { "type": "string", "enum": ["admin", "superadmin"] }
+      },
+      "required": ["uid", "role"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Real-time system or social notification.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 200 },
+        "desc": { "type": "string", "maxLength": 1000 },
+        "time": { "type": "string", "maxLength": 64 },
+        "icon": { "type": "string", "enum": ["zap", "sparkles", "user", "bell"] },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "desc", "read"]
+    },
+    "Project": {
+      "title": "Project",
+      "description": "AI creative project canvas.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 200 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["active", "draft", "archived"] },
+        "thumbnail": { "type": "string", "maxLength": 2048 },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" },
+        "assets": { "type": "array" },
+        "members": { "type": "array" },
+        "currentState": { "type": "object" }
+      },
+      "required": ["name", "ownerId"]
+    },
+    "ProjectVersion": {
+      "title": "Project Version",
+      "description": "Saved version snapshot for a project.",
+      "type": "object",
+      "properties": {
+        "versionId": { "type": "string", "maxLength": 128 },
+        "summary": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["versionId", "createdAt"]
+    },
+    "Template": {
+      "title": "Template",
+      "description": "Saved AI workflow or preset.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 200 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "toolId": { "type": "string", "maxLength": 128 },
+        "config": { "type": "object" },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["name", "ownerId", "toolId"]
+    },
+    "Draft": {
+      "title": "Tool Draft",
+      "description": "Auto-saved studio tool draft per user.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "toolId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 200 },
+        "state": { "type": "object" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["id", "userId", "toolId", "title", "updatedAt"]
+    },
+    "ProjectCanvas": {
+      "title": "Project Canvas",
+      "description": "Spatial multi-layer design artboard document.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "name": { "type": "string" },
+        "canvasType": { "type": "string", "enum": ["print-poster", "social-frame", "storyboard", "product-staging", "cinema-widescreen"] },
+        "width": { "type": "number" },
+        "height": { "type": "number" },
+        "aspectRatio": { "type": "string" },
+        "colorProfile": { "type": "string" },
+        "dpi": { "type": "number" },
+        "status": { "type": "string", "enum": ["active", "draft", "archived"] },
+        "layers": { "type": "array" },
+        "targetTool": { "type": "string" },
+        "revisionsCount": { "type": "number" },
+        "latestRevisionTag": { "type": "string" },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["id", "ownerId", "name", "width", "height"]
+    },
+    "CanvasRevision": {
+      "title": "Canvas Revision Snapshot",
+      "description": "Immutable layer stack snapshot for a spatial canvas.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "canvasId": { "type": "string" },
+        "tag": { "type": "string" },
+        "summary": { "type": "string" },
+        "layersSnapshot": { "type": "array" },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["id", "canvasId", "tag"]
+    },
+    "WorkflowPreset": {
+      "title": "Workflow Preset",
+      "description": "Multi-step AI node automation pipeline recipe.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "category": { "type": "string" },
+        "triggerMode": { "type": "string" },
+        "nodes": { "type": "array" },
+        "totalTokenCost": { "type": "number" },
+        "runCount": { "type": "number" },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["id", "ownerId", "name", "nodes"]
+    },
+    "WorkflowRun": {
+      "title": "Workflow Execution Run",
+      "description": "Auditable execution receipt for a multi-step workflow run.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "workflowId": { "type": "string" },
+        "status": { "type": "string", "enum": ["completed", "failed"] },
+        "tokensUsed": { "type": "number" },
+        "totalDurationMs": { "type": "number" },
+        "stepResults": { "type": "array" },
+        "executedAt": { "type": "number" }
+      },
+      "required": ["id", "workflowId", "status"]
+    },
+    "Favorite": {
+      "title": "Favorite",
+      "description": "Favorited item on the platform.",
+      "type": "object",
+      "properties": {
+        "itemId": { "type": "string", "maxLength": 128 },
+        "type": { "type": "string", "enum": ["tool", "project", "template", "model"] },
+        "userId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["itemId", "type", "userId"]
+    },
+    "StorageFile": {
+      "title": "Storage File",
+      "description": "Metadata of a file hosted on Cloudflare R2 storage.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "key": { "type": "string" },
+        "size": { "type": "number" },
+        "type": { "type": "string", "enum": ["image", "video", "preset", "document"] },
+        "contentType": { "type": "string" },
+        "url": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "key", "size", "type"]
+    },
+    "StorageAddon": {
+      "title": "Storage Addon",
+      "description": "Purchased storage expansion add-on record.",
+      "type": "object",
+      "properties": {
+        "addonId": { "type": "string" },
+        "userId": { "type": "string" },
+        "storageAmount": { "type": "number" },
+        "purchaseDate": { "type": "string", "format": "date-time" },
+        "expirationDate": { "type": "string" },
+        "paymentStatus": { "type": "string", "enum": ["paid", "pending", "failed"] },
+        "packageId": { "type": "string" }
+      },
+      "required": ["addonId", "userId", "storageAmount", "paymentStatus"]
+    },
+    "StorageHistory": {
+      "title": "Storage History Entry",
+      "description": "Audit log of storage upload/delete/rename operations.",
+      "type": "object",
+      "properties": {
+        "action": { "type": "string", "maxLength": 64 },
+        "fileName": { "type": "string", "maxLength": 255 },
+        "timestamp": { "type": "string" }
+      },
+      "required": ["action", "fileName"]
+    },
+    "PaymentRecord": {
+      "title": "Billing / Vault Record",
+      "description": "Server-managed user billing, mandate, or vault record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "status": { "type": "string" }
+      },
+      "required": ["id", "userId"]
+    },
+    "PayPalSubscription": {
+      "title": "PayPal Subscription",
+      "description": "Record mapping PayPal Subscription to a local user and state.",
+      "type": "object",
+      "properties": {
+        "subscriptionId": { "type": "string" },
+        "userId": { "type": "string" },
+        "status": { "type": "string" }
+      },
+      "required": ["subscriptionId", "userId", "status"]
+    },
+    "PayPalPayment": {
+      "title": "PayPal Payment",
+      "description": "PayPal transaction or order recording credit allocations.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "tokens": { "type": "number" }
+      },
+      "required": ["id", "userId", "tokens"]
+    },
+    "PayPalWebhookEvent": {
+      "title": "PayPal Webhook Event log",
+      "description": "Auditable log of received and processed PayPal events.",
+      "type": "object",
+      "properties": {
+        "eventId": { "type": "string" },
+        "eventType": { "type": "string" },
+        "status": { "type": "string" }
+      },
+      "required": ["eventId", "eventType", "status"]
+    },
+    "PayPalPaymentFailure": {
+      "title": "PayPal Payment Failure",
+      "description": "Log of failed or denied payment transactions.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" }
+      },
+      "required": ["id", "userId"]
+    },
+    "PayPalRefund": {
+      "title": "PayPal Refund",
+      "description": "Log of refunded transactions.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" }
+      },
+      "required": ["id", "userId"]
+    },
+    "SentEmail": {
+      "title": "Sent Email",
+      "description": "Auditable log of sent emails.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "to": { "type": "string" },
+        "subject": { "type": "string" },
+        "category": { "type": "string" },
+        "sentAt": { "type": "string", "format": "date-time" },
+        "status": { "type": "string" }
+      },
+      "required": ["id", "to", "subject", "status"]
+    },
+    "ContactMessage": {
+      "title": "Support Contact Message",
+      "description": "Customer support contact form message.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 320 },
+        "subject": { "type": "string", "maxLength": 200 },
+        "message": { "type": "string", "maxLength": 5000 },
+        "status": { "type": "string", "enum": ["new", "resolved"] },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["name", "email", "message"]
+    },
+    "Team": {
+      "title": "Database Team Workspace",
+      "description": "Global collaborative workspace team details.",
+      "type": "object",
+      "properties": {
+        "teamId": { "type": "string", "maxLength": 128 },
+        "teamName": { "type": "string", "maxLength": 120 },
+        "ownerId": { "type": "string", "maxLength": 320 },
+        "ownerSubscription": { "type": "string", "enum": ["Free", "Pro", "Creator+", "Business"] },
+        "includedMemberCapacity": { "type": "number" },
+        "purchasedAdditionalCapacity": { "type": "number" },
+        "totalCapacity": { "type": "number" },
+        "currentMemberCount": { "type": "number" },
+        "availableMemberSlots": { "type": "number" },
+        "members": { "type": "array" },
+        "memberEmails": { "type": "array" }
+      },
+      "required": ["teamId", "teamName", "ownerId", "ownerSubscription", "members", "memberEmails"]
+    },
+    "TeamChatMessage": {
+      "title": "Team Chat Message",
+      "description": "A message sent in a team chat channel.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "senderId": { "type": "string", "maxLength": 320 },
+        "senderName": { "type": "string", "maxLength": 120 },
+        "text": { "type": "string", "maxLength": 4000 },
+        "timestamp": { "type": "string" }
+      },
+      "required": ["id", "senderId", "senderName", "text", "timestamp"]
+    },
+    "TeamActivity": {
+      "title": "Team Activity History",
+      "description": "Activity item inside a team workspace.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "actorId": { "type": "string", "maxLength": 320 },
+        "action": { "type": "string", "maxLength": 200 },
+        "timestamp": { "type": "string" }
+      },
+      "required": ["id", "actorId", "action"]
+    },
+    "TeamSharedAsset": {
+      "title": "Team Shared Asset",
+      "description": "Asset shared across a collaborative team workspace.",
+      "type": "object",
+      "properties": {
+        "assetId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 255 },
+        "uploaderId": { "type": "string", "maxLength": 320 },
+        "url": { "type": "string", "maxLength": 2048 }
+      },
+      "required": ["assetId", "name", "uploaderId"]
+    },
+    "TeamInvitation": {
+      "title": "Team Invitation",
+      "description": "A pending or processed team invitation.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "teamId": { "type": "string", "maxLength": 128 },
+        "teamName": { "type": "string", "maxLength": 120 },
+        "senderId": { "type": "string", "maxLength": 320 },
+        "senderName": { "type": "string", "maxLength": 120 },
+        "recipientEmail": { "type": "string", "maxLength": 320 },
+        "role": { "type": "string", "enum": ["Head", "Team Member"] },
+        "status": { "type": "string", "enum": ["pending", "accepted", "declined"] },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "teamId", "teamName", "senderId", "senderName", "recipientEmail", "role", "status", "createdAt"]
+    },
+    "CreatorProfile": {
+      "title": "Creator Public Profile",
+      "description": "Directory entry for creators collaborating in teams.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 320 },
+        "name": { "type": "string", "maxLength": 120 },
+        "subscriptionPlan": { "type": "string", "enum": ["Free", "Pro", "Creator+", "Business"] },
+        "personalAiLimits": { "type": "string", "maxLength": 120 },
+        "personalStorage": { "type": "string", "maxLength": 64 },
+        "personalDownloads": { "type": "string", "maxLength": 64 },
+        "personalExports": { "type": "string", "maxLength": 64 },
+        "teamRole": { "type": "string", "enum": ["Owner", "Head", "Team Member"] },
+        "currentTeamId": { "type": "string", "maxLength": 128 },
+        "country": { "type": "string", "maxLength": 100 },
+        "countryCode": { "type": "string", "maxLength": 10 }
+      },
+      "required": ["userId", "name", "subscriptionPlan", "country", "countryCode"]
+    },
+    "CreatorNotificationV2": {
+      "title": "Creator Notification V2",
+      "description": "Team/collaboration notification addressed to creator email.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 200 },
+        "message": { "type": "string", "maxLength": 1000 },
+        "read": { "type": "boolean" }
+      },
+      "required": ["title"]
+    },
+    "RecycleBinItem": {
+      "title": "Recycle Bin Item",
+      "description": "Soft-deleted project or shared asset.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "ownerId": { "type": "string", "maxLength": 320 },
+        "type": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "ownerId", "type"]
+    },
+    "AuditLog": {
+      "title": "Audit Log Entry",
+      "description": "Workspace action audit trail.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "actorId": { "type": "string", "maxLength": 320 },
+        "action": { "type": "string", "maxLength": 200 },
+        "timestamp": { "type": "string" }
+      },
+      "required": ["id", "actorId", "action"]
+    },
+    "ResumableUpload": {
+      "title": "Resumable Upload State",
+      "description": "Progress state for resumable team asset uploads.",
+      "type": "object",
+      "properties": {
+        "uploadId": { "type": "string", "maxLength": 128 },
+        "ownerId": { "type": "string", "maxLength": 320 },
+        "teamId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["uploadId", "ownerId", "teamId"]
+    },
+    "CinemaProduction": {
+      "title": "Cinema & Corporate Movie Production",
+      "description": "Multi-scene movie or corporate film production.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "title": { "type": "string" },
+        "tier": { "type": "string" },
+        "shots": { "type": "array" },
+        "status": { "type": "string", "enum": ["draft", "rendered"] }
+      },
+      "required": ["id", "ownerId", "title", "tier", "shots"]
+    },
+    "BlueprintProject": {
+      "title": "Multi-Page Blueprint Project",
+      "description": "Multi-page image-to-blueprint CAD analysis set.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "projectName": { "type": "string" },
+        "pageCount": { "type": "number" },
+        "pages": { "type": "array" }
+      },
+      "required": ["id", "ownerId", "projectName", "pageCount", "pages"]
+    },
+    "EnterpriseInquiry": {
+      "title": "Enterprise Custom Deal Inquiry",
+      "description": "Custom enterprise quote & deal negotiation request.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "email": { "type": "string" },
+        "purpose": { "type": "string" },
+        "status": { "type": "string", "enum": ["received", "reviewing", "quoted"] }
+      },
+      "required": ["id", "email", "purpose", "status"]
+    },
+    "CinemaCharacter": {
+      "title": "Cinema Character Consistency Profile",
+      "description": "Reusable character consistency sheet.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "name": { "type": "string" },
+        "tag": { "type": "string" }
+      },
+      "required": ["id", "ownerId", "name", "tag"]
+    },
+    "AssistantThread": {
+      "title": "Algo Assistant Conversation Thread",
+      "description": "Persistent AI assistant conversation history thread.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "messages": { "type": "array" }
+      },
+      "required": ["id", "userId", "title", "messages"]
+    },
+    "SignupEmailRegistry": {
+      "title": "OTP Sign-Up Email Registry",
+      "description": "Immutable registry lock enforcing one-time 15-credit sign-up allocation.",
+      "type": "object",
+      "properties": {
+        "canonicalEmail": { "type": "string", "maxLength": 320 },
+        "emailHash": { "type": "string", "pattern": "^email_[a-f0-9]{48}$" },
+        "firstUid": { "type": "string", "maxLength": 128 },
+        "providerId": { "type": "string", "maxLength": 64 },
+        "aliasDetected": { "type": "boolean" },
+        "otpBonusClaimed": { "type": "boolean" },
+        "creditsGranted": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["canonicalEmail", "emailHash", "firstUid", "providerId", "aliasDetected", "otpBonusClaimed", "creditsGranted", "createdAt"]
+    }
+  },
+  "firestore": {
+    "test/{testId}": {
+      "schema": "ConnectivityCheck",
+      "description": "Connectivity ping document."
+    },
+    "admins/{adminId}": {
+      "schema": "AdminRecord",
+      "description": "Server-managed administrator records."
+    },
+    "users/{userId}": {
+      "schema": "User",
+      "description": "Primary user profile document."
+    },
+    "users/{userId}/notifications/{notifId}": {
+      "schema": "Notification",
+      "description": "User-specific notifications."
+    },
+    "users/{userId}/favorites/{favId}": {
+      "schema": "Favorite",
+      "description": "User-specific favorites."
+    },
+    "users/{userId}/storageFiles/{fileId}": {
+      "schema": "StorageFile",
+      "description": "User-specific files metadata."
+    },
+    "users/{userId}/storageAddons/{addonId}": {
+      "schema": "StorageAddon",
+      "description": "User-specific purchased storage add-ons."
+    },
+    "users/{userId}/storageHistory/{histId}": {
+      "schema": "StorageHistory",
+      "description": "User-specific R2 storage audit log."
+    },
+    "users/{userId}/payment_vault/{methodId}": {
+      "schema": "PaymentRecord",
+      "description": "Server-managed payment vault."
+    },
+    "users/{userId}/payment_mandates/{mandateId}": {
+      "schema": "PaymentRecord",
+      "description": "Server-managed payment mandates."
+    },
+    "users/{userId}/billing_transactions/{txId}": {
+      "schema": "PaymentRecord",
+      "description": "Server-managed billing transaction log."
+    },
+    "projects/{projectId}": {
+      "schema": "Project",
+      "description": "Main project collection."
+    },
+    "projects/{projectId}/versions/{versionId}": {
+      "schema": "ProjectVersion",
+      "description": "Version snapshots per project."
+    },
+    "templates/{templateId}": {
+      "schema": "Template",
+      "description": "Shared and private templates."
+    },
+    "drafts/{draftId}": {
+      "schema": "Draft",
+      "description": "User tool drafts."
+    },
+    "canvases/{canvasId}": {
+      "schema": "ProjectCanvas",
+      "description": "Spatial design canvases."
+    },
+    "canvases/{canvasId}/revisions/{revisionId}": {
+      "schema": "CanvasRevision",
+      "description": "Immutable snapshot history per canvas."
+    },
+    "workflow_presets/{workflowId}": {
+      "schema": "WorkflowPreset",
+      "description": "Executable multi-step AI workflow automation pipelines."
+    },
+    "workflow_presets/{workflowId}/runs/{runId}": {
+      "schema": "WorkflowRun",
+      "description": "Pipeline execution history receipts."
+    },
+    "cinema_productions/{productionId}": {
+      "schema": "CinemaProduction",
+      "description": "Multi-scene cinema & enterprise corporate film productions."
+    },
+    "cinema_characters/{characterId}": {
+      "schema": "CinemaCharacter",
+      "description": "Reusable character consistency sheets."
+    },
+    "paypal_subscriptions/{subscriptionId}": {
+      "schema": "PayPalSubscription",
+      "description": "Primary subscription mappings collection."
+    },
+    "paypal_payments/{paymentId}": {
+      "schema": "PayPalPayment",
+      "description": "Primary one-time/recurring payments collection."
+    },
+    "paypal_webhook_events/{eventId}": {
+      "schema": "PayPalWebhookEvent",
+      "description": "Idempotency and auditing webhook events collection."
+    },
+    "paypal_payment_failures/{failureId}": {
+      "schema": "PayPalPaymentFailure",
+      "description": "Declined and denied payment events collection."
+    },
+    "paypal_refunds/{refundId}": {
+      "schema": "PayPalRefund",
+      "description": "Refunded payment events collection."
+    },
+    "sent_emails/{emailId}": {
+      "schema": "SentEmail",
+      "description": "Central dispatch logs for email system."
+    },
+    "contact_messages/{msgId}": {
+      "schema": "ContactMessage",
+      "description": "Customer support inquiries."
+    },
+    "teams/{teamId}": {
+      "schema": "Team",
+      "description": "Primary workspace team document."
+    },
+    "teams/{teamId}/messages/{messageId}": {
+      "schema": "TeamChatMessage",
+      "description": "Messages sent within a team workspace."
+    },
+    "teams/{teamId}/activity_history/{activityId}": {
+      "schema": "TeamActivity",
+      "description": "Activity history inside a team workspace."
+    },
+    "teams/{teamId}/shared_assets/{assetId}": {
+      "schema": "TeamSharedAsset",
+      "description": "Shared assets inside a team workspace."
+    },
+    "invitations/{invitationId}": {
+      "schema": "TeamInvitation",
+      "description": "Global team workspace invitations."
+    },
+    "creators/{creatorEmail}": {
+      "schema": "CreatorProfile",
+      "description": "Creator directory for team collaboration."
+    },
+    "creators/{creatorEmail}/notifications_v2/{notifId}": {
+      "schema": "CreatorNotificationV2",
+      "description": "Collaboration notifications addressed to creator email."
+    },
+    "recycle_bin/{binId}": {
+      "schema": "RecycleBinItem",
+      "description": "Soft-deleted projects and shared assets."
+    },
+    "audit_logs/{logId}": {
+      "schema": "AuditLog",
+      "description": "Workspace audit trail logs."
+    },
+    "resumable_uploads/{uploadId}": {
+      "schema": "ResumableUpload",
+      "description": "Resumable asset upload progress tracking."
+    },
+    "blueprint_projects/{projectId}": {
+      "schema": "BlueprintProject",
+      "description": "Saved multi-page image-to-blueprint CAD sheet sets."
+    },
+    "enterprise_inquiries/{inquiryId}": {
+      "schema": "EnterpriseInquiry",
+      "description": "Enterprise custom deal and volume quote requests."
+    },
+    "assistant_threads/{threadId}": {
+      "schema": "AssistantThread",
+      "description": "Persistent Algo Assistant chat history threads."
+    },
+    "signup_email_registry/{emailHash}": {
+      "schema": "SignupEmailRegistry",
+      "description": "Immutable one-time OTP registry preventing duplicate sign-up credits."
+    }
+  }
+}
